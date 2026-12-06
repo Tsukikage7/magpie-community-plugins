@@ -57,7 +57,12 @@
 - `suggestion`（具体修复建议）
 - `verification`（独立验证方式）
 
-结果唯一完整输出在 `structuredOutput` 中（`response` 仅保留简短摘要，不再重复整份 JSON 或回传完整 `jsonSchema`，需要时可传 `includeSchema: true` / `includeRawResponse: true`），同时附带 `verificationRequired: true`、`secondOpinionNotice` 以及语义清晰的 `localVerification` 反幻觉核验报告（`status: "passed" | "partial" | "failed"`、`checksPerformed`、`countsVerified`、`pathsVerified`、`verificationScope`），确保调用方仅凭顶层状态即可判断验证程度，且必须核验后再修改代码。
+结果唯一完整输出在 `structuredOutput` 中（`response` 仅保留简短摘要，不再重复整份 JSON 或回传完整 `jsonSchema`，需要时可传 `includeSchema: true` / `includeRawResponse: true`），同时附带 `verificationRequired: true`、`secondOpinionNotice` 以及语义清晰的 `localVerification` 反幻觉核验报告（`status: "passed" | "partial" | "failed"`、`checksPerformed`、`countsVerified`、`pathsVerified`、`findingPathsVerified`、`diffFilesCount`、`diffMissingFilesCount`、`diffPathsVerified`、`verificationScope`），将 finding 路径核验与输入 diff 路径核验彻底分离，零 finding 时同样诚实标记未匹配本地文件而不误报通过。
+
+### 6. 结构化结果完整性门禁与统一并发口径（v0.6.0）
+
+- **杜绝空结果假成功**：对所有声明了 `--json-schema` 的 `plan`、`review`、`run`、`continue`、`session_send`、`job_start`，统一校验 `structuredOutput` 是否缺失或违反 Schema；若在 headless 模式下因命令权限被自动拒绝等原因返回 `exitCode=0` 但无有效结构化结果，绝不返回 `SUCCESS`，而是按原权限边界自动安全重试最多 1 次（仍失败则返回明确 `STRUCTURED_OUTPUT_MISSING` / `STRUCTURED_OUTPUT_INVALID`、`retryable`、`rawExitCode` 与 `stderrSummary`）。
+- **精确并发统计口径**：`status.concurrency` 显式提供 `totalCanceled`、`accountingInvariantOk`（保证 `totalStarted === active + totalCompleted + totalFailed + totalCanceled`）与按 `run` / `session` / `job` 分项统计的 `byKind`。
 
 ### 4. 并行会话与任务隔离护栏
 
@@ -80,7 +85,18 @@
 | 后台异步长任务 | `job_poll` | 实时解析 `init` / `step_update` / `result` | 增量事件（`sinceEvent`）、长轮询（`waitMs`）、实时步骤进度与最终结果 |
 | 后台异步长任务 | `job_cancel` | 中止排队或终止运行中子进程 | 立即取消任务并释放并发槽位 |
 | 发现与观测 | `discover` | `agy models` / `agy agents` / `agy conversations list` / `agy -p /usage --output-format json` | 只读查询可用模型、自定义 Agent、历史会话与账号额度 |
-| 发现与观测 | `status` | `agy --version` + `agy -p /model` + 运行时快照 | 查看本机 `agy` 版本、默认生效模型/强度、安全策略、并发、会话与任务状态 |
+| 发现与观测 | `status` | `agy --version` + `agy -p /model` + 运行时快照 | 查看本机 `agy` 版本、默认生效模型/强度、安全策略、并发、会话、任务与主控编排状态 |
+| 主控编排（可选） | `orch_start` | 独立只读 `stream-json` + `--json-schema` | 显式启用 v4 主控闭环，固化契约与预算并派发首轮阶段指令（默认不主动激活） |
+| 主控编排（可选） | `orch_report` | 幂等回传阶段报告 / 独立审查结果 | 校验 `(taskId, revision)` 幂等、记录 `recordedMutations`、预算防循环与独立审查门禁 |
+| 主控编排（可选） | `orch_status` | 本地原子状态文件 + 崩溃恢复检测 | 查看主控状态、在途任务、待审批门禁与重启 `needs_reconciliation` 提示 |
+| 主控编排（可选） | `orch_control` | 生命周期控制 | 支持 `pause`、`resume`、`approve`、`reject_approval`、`cancel`、`takeover`、`reconcile`（取消明确不回滚） |
+| 主控编排（可选） | `orch_events` | 有界事件流与稳定引用 | 分页查询编排事件、`artifacts` 与 `recordedMutations` |
+
+### 5. 可选主控与多智能体协作编排层（v0.5.0）
+
+- **完全独立且兼容**：普通 12 个基础工具（`run`、`continue`、`plan`、`review`、`session_*`、`job_*`、`discover`、`status`）的行为与响应语义 100% 不变；仅在显式调用 `orch_start` 时进入主控编排闭环（可通过 `allowOrchestration: false` 彻底关闭）。
+- **双层闭环 + 单写边界**：`agy` 在 `--mode plan --sandbox` 只读热会话中按阶段指挥，DSH 主智能体在本地校验指令、执行范围改动与测试并回传结构化证据；越界写入、禁用操作或 `needsApproval` 自动进入 `awaiting_approval` 审批门禁。
+- **持久化、崩溃恢复与独立审查**：每次在途任务意图原子落盘，进程重启后未确认的 `in_flight` 任务自动标记为 `needs_reconciliation`，须经 `orch_control(action="reconcile")` 核验后再继续；发生工作区修改后默认必须经过独立 `review` 会话复核（禁止复用主控 `conversationId`）才可完成。
 
 ---
 
@@ -113,7 +129,7 @@
 # 从 GitHub 安装
 magpie plugin add github:yyscream/magpie-tools-agy
 
-# 查看已加载的 12 个工具
+# 查看已加载的 17 个工具（12 个基础工具 + 5 个可选 orch_* 编排工具）
 magpie plugin
 
 # 可选配置默认参数
@@ -137,9 +153,12 @@ magpie plugin options magpie-tools-agy '{"defaultSandbox":true,"maxConcurrentRun
 }
 ```
 
-### 自动呼叫大脑规则模板
+### 自动呼叫大脑与主控协议规则模板
 
-直接复制 [`rules/auto-brain-routing.md`](rules/auto-brain-routing.md) 到你的 `CLAUDE.md`、`AGENTS.md`、`.cursor/rules/`、DSH 指令或 Magpie Library Rules 中。
+- 日常自动呼叫大脑规则：[`rules/auto-brain-routing.md`](rules/auto-brain-routing.md)
+- 可选 v4 主控与多智能体协作规则：[`rules/orchestration-protocol.md`](rules/orchestration-protocol.md)
+
+可直接复制到你的 `CLAUDE.md`、`AGENTS.md`、`.cursor/rules/`、DSH 指令或 Magpie Library Rules 中。
 
 ---
 
