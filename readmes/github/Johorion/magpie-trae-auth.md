@@ -8,7 +8,7 @@
 
 一个社区维护的非官方供应商插件：通过浏览器登录自己的 Trae 账号，在 magpie 中统一使用 Trae CN 与 Trae Global 的模型、额度和签到信息。
 
-[![version](https://img.shields.io/badge/version-0.2.114--nas.20261230--r4-111111)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.2.114--nas.20261230--r5-111111)](CHANGELOG.md)
 [![providers](https://img.shields.io/badge/providers-2-2f81f7)](#通道)
 [![models](https://img.shields.io/badge/models-22%20public%20(Trae%20CN)-6ea8fe)](#模型目录)
 [![license](https://img.shields.io/badge/license-MIT-111111)](LICENSE)
@@ -21,7 +21,7 @@
 
 ## 简介
 
-**Trae for magpie** 是一个面向 magpie / OpenCode 的供应商插件，包名 `magpie-trae-auth`，版本 `0.2.114-nas.20261230-r4`，同时提供两个 provider：
+**Trae for magpie** 是一个面向 magpie / OpenCode 的供应商插件，包名 `magpie-trae-auth`，版本 `0.2.114-nas.20261230-r5`，同时提供两个 provider：
 
 - `trae-cn`：接入 Trae CN（trae.cn）
 - `trae-global`：接入 Trae Global（trae.ai）
@@ -45,7 +45,7 @@
 - **Trae CN 22 条公开模型目录**：提供统一的公开 id 与显示名、1M / `<n>K` 上下文标注；不展示内部代理、自动、顾问和上下文分档条目，旧的 raw id 仍可作为请求别名。
 - **Trae CN 双通道自动回退**：对话先走官方 3.4.44 的 `POST api5-normal.mchost.guru/api/agent/v5/generate`（AES-256-GCM 密封体）；v5 返回 `4011 access_rejected [U002]` 时，自动改走官方 `POST /api/agent/v3/create_agent_task`（`agentv3.mjs`，扁平 body、工具声明补齐、AES-256-GCM 密封）；两者都拒绝才把错误返回。GUI 的插件选项 `agent_v5` / `agent_v3` 默认开启，可分别关闭。
 - **客户端工具回路**：v5 请求带的 `tools` 以 deferred MCP 工具经 `ToolSearch` / `DeferExecuteTool` 加载并还原为 OpenAI 风格 `tool_calls`；v3 agent task 把声明的工具放进 `mcp_tool_list` 并补齐 `available_tool_list` 的协议槽位（避免上游因工具太少返回 4011），工具调用同样回传为 `tool_calls`，客户端执行后以下一条 `tool` 消息带回。
-- **对齐 Trae 客户端的请求形态**：设备值 URL 编码，按账号哈希固定 CPU/OS 组合，发送 `X-Device-Id`、`X-Machine-Id`、`X-Device-Cpu`、`X-Device-Brand`、`X-Device-Type`、`X-Os-Version` 等请求头以及随机 `traceparent`。不同链路使用各自对应的客户端版本：登录与设备交换为 IDE `3.4.32` / `20250325`（Trae Global 为 `3.5.51` / `20260401`），模型对话主请求为 SOLO 客户端 `0.1.69` / `20260917`（仅 Trae CN IDE 独有模型使用 `3.4.30` / `20261201`），agent-v3 任务为 `3.4.38` / `20261124`，v5 generate 为 `3.4.44` / `20261222`。
+- **对齐 Trae 客户端的请求形态**：设备值 URL 编码，按账号哈希固定 CPU/OS 组合，发送 `X-Device-Id`、`X-Machine-Id`、`X-Device-Cpu`、`X-Device-Brand`、`X-Device-Type`、`X-Os-Version` 等请求头以及随机 `traceparent`。不同链路使用各自对应的客户端版本：登录与设备交换为 IDE `3.4.46` / `20250325`、`plugin_version` `2.3.127174`（Trae Global 为 `3.5.51` / `20260401`），模型对话主请求为 SOLO 客户端 `0.1.69` / `20260917`（仅 Trae CN IDE 独有模型使用 `3.4.30` / `20261201`），agent-v3 任务为 `3.4.38` / `20261124`，v5 generate 为 `3.4.44` / `20261222`。
 - **登录方式保持简洁**：每个站点仅提供个人与企业两个浏览器登录入口，不保存账号密码，也不提供文件导入或按 uid 合并登录；Trae CN 新登录设备为 16 位数字 id + 32 位 hex machine id，Trae Global 为 19 位数字 + 32 位 hex。
 - **流式与重试可调**：只重试“尚未得到回答”的失败——请求抛出网络错误、网关返回 502/503/504，或 SSE 尚未出现首个事件就超过首包时限。默认最多尝试 3 次，等待 400 / 1200 ms 并加 0–199 ms 抖动；普通 4xx / 429 / 500 不重试，流已输出首个事件后也不重试。首包等待 300 秒、流内静默 120 秒，均可通过环境变量调整或关闭。
 - **额度与签到信息清晰**：`outlasts` 表示最早到期批次之后仍有效的积分；额度用尽返回 429，并附带下一个北京时间 0 点的 `resets_at`。Trae CN 每日签到会自动执行 `status` → `claim` → 再次 `status`，可能实际领取当日积分，结果按设备显示；同一台机器一天只有第一个签到的账号能拿到，其余账号显示为不可签或已签。Trae Global 没有每日签到。
@@ -87,7 +87,8 @@ magpie plugin off github:Johorion/magpie-trae-auth && magpie plugin on github:Jo
 在 magpie 的供应商列表里选择 **Trae CN** 或 **Trae Global**，按提示用浏览器登录 Trae 账号；企业账号走控制台的浏览器登录。登录方式和 Trae IDE 自己的授权页一致，不保存账号密码。
 
 - 只有两个浏览器登录入口：`Trae CN account (browser)`、`Trae CN enterprise account (browser)`（Global 同理）。
-- 授权页 `auth_from=solo`、`client_id=ono9krqynydwx5`；授权与设备交换的 IDE 版本：Trae CN 为 `3.4.32` / `20250325`，Trae Global 为 `3.5.51` / `20260401`；回环回调 `http://127.0.0.1:<port>/authorize`。
+- 授权页按官方 3.4.46 使用 PKCE：`auth_from=trae`、`client_id=ono9krqynydwx5`、`code_challenge` + `code_challenge_method=S256`、`loginScope=toc`、`doubao_passport=1`、`plugin_version=2.3.127174`；授权与设备交换的 IDE 版本：Trae CN 为 `3.4.46` / `20250325`，Trae Global 为 `3.5.51` / `20260401`；回环回调 `http://127.0.0.1:<port>/authorize`。
+- 登录回调接收 `authCodeInfo`（含 `AuthCode`），用 `AuthCode + CodeVerifier` POST `/trae/api/v3/oauth/ExchangeToken` 换 JWT，再 POST `/cloudide/api/v3/trae/GetUserInfo` 读取账号；旧 `userJwt` / `refreshToken` 回调仍兼容。
 - Trae CN 新登录设备为 16 位数字 `device_id` + 32 位 hex `machine_id`，并生成 ECDSA P-256 设备密钥用于绑定续期；Trae Global 为 19 位数字 + 32 位 hex。
 - 4011 时的 `chatDevice()`（15 位数字 + 64 位 hex）只用于对话侧兜底、agent 任务与 v5 通道，不写回、不改已存凭据或续期设备。
 - 不提供 `auth.import`（从文件导入账号）或 `auth.same`（按 uid 合并登录）。
@@ -200,18 +201,19 @@ npm run probe    # 默认 dry-run；加 --live 才访问本机 magpie 的只读�
 - Trae CN 的 v5 与 agent task 通道都可能被上游 `4011` 限流或拒绝；插件按 `agent_v5` → `agent_v3` 自动回退，两者都拒绝时返回最后一次错误。不同账号、模型或工具组合的表现可能不同。
 - `create_agent_task` 的 `user_input` 有 256 KiB 上限（上游超限时返回 403/4011）；超过约 120 KB 对话文本时插件不再发送该任务，而把 `llm_utils_chat` 的 4011 转成 `400 context_length_exceeded`，提示客户端压缩上下文。
 - 若某个入口代理会把响应的 `model` 统一写成请求的字符串，则回显归一在该入口看不出差别；其行为由 `tests/` 的离线断言和 `index.mjs` 证明。
-- 企业席位、付费套餐的模型可见性按控制台接口的形状实现，未在全部套餐上验证。企业登录 URL 仍发 `auth_from=solo`；迁移到 DoubaoTeam / DoubaoFlagship 的企业席位当前不受支持，若在授权页被拒，相关企业账号暂不可用。
+- 企业席位、付费套餐的模型可见性按控制台接口的形状实现，未在全部套餐上验证。登录 URL 已按官方 3.4.46 使用 `auth_from=trae` 与 PKCE；若登录页提示“此账户存在风险，请联系 … 查询”，这是 Trae 账号侧风控处置，需按提示联系官方处理，插件无法绕过账号级限制。
 - 协议、端点与业务码可能随 Trae 客户端升级变化（完整列表见 [ERROR-CODES.md](ERROR-CODES.md) 与 [docs/protocol.md](docs/protocol.md)）。
 - 本仓库的发布验证以离线测试为主；离线校验结果不能替代真实账号验证，不同账号、企业席位或模型组合的表现可能不同。反馈问题时请附上 `MAGPIE_TRAE_DEBUG=1` 的日志（日志不包含请求头与令牌）。
 
 ## 版本说明
 
-- **`0.2.114-nas.20261230-r4`（本版）**：合并 `magpie-community/plugins` `packages/trae` 0.2.114 运行时（v5 首通道、agent task 4011 回退、工具槽位补齐、256 KiB 上限保护、v5 上下文续接与 `ToolSearch`/`DeferExecuteTool` 修复）；保留本仓库的公开模型表、回显归一、抗风控请求头、登录方式和图标。删除已被取代的 `agentv5.mjs` / `agent_template.json` 与旧测试。
+- **`0.2.114-nas.20261230-r5`（本版）**：按官方 Trae CN 3.4.46 更新浏览器登录：`auth_from=trae`、PKCE `code_challenge` / `S256`、`loginScope=toc`、`doubao_passport=1`、`plugin_version=2.3.127174`、`x_app_version=3.4.46`；回调支持 `authCodeInfo`，新增 `AuthCode + CodeVerifier` → `/trae/api/v3/oauth/ExchangeToken` → `/cloudide/api/v3/trae/GetUserInfo` 流程，并保留旧回调兼容。
+- **`0.2.114-nas.20261230-r4`**：合并 `magpie-community/plugins` `packages/trae` 0.2.114 运行时（v5 首通道、agent task 4011 回退、工具槽位补齐、256 KiB 上限保护、v5 上下文续接与 `ToolSearch`/`DeferExecuteTool` 修复）；保留本仓库的公开模型表、回显归一、抗风控请求头、登录方式和图标。删除已被取代的 `agentv5.mjs` / `agent_template.json` 与旧测试。
 - **`0.2.93-nas.20261230-r2`**：恢复 `magpie.icon`（`assets/trae-icon.png` 的 `data:image/png;base64`），安装后 magpie 插件行与供应商显示 Trae 图标，与 magpie-eggs 目录图标一致；运行时代码与 r1 相同（create_agent_task 通道与客户端工具回路）。
 - **`0.2.93-nas.20261230-r1`**：Trae CN 对话改走 `create_agent_task`（旧 v5 被 4011 `access_rejected [U002]` 拒绝后的主路径），客户端工具经 `ToolSearch` → `DeferExecuteTool` 回传为 OpenAI `tool_calls`，`Read` / `Glob` 归属与名字、参数别名对齐客户端声明。
 - **`0.2.93-nas.20261226-r2`**：从清单移除 `magpie.icon` 恢复 magpie 默认插件图标；运行时代码与 r1 相同。本版同时整理公开文档与元数据，补充第三方许可声明。
 - **`0.2.93-nas.20261226-r1`**：带 Trae CN 22 条公开模型表、回显归一、agent-v3 任务通道（含图片上传、按 `task.session_id` 计费）、v5 generate 第三通道（含 `ToolSearch`/`DeferExecuteTool` 内部加载器续跑）、4011 长拒绝识别、有限重试与流超时、`outlasts` 等额度修正；保留 0.2.71 的浏览器登录与抗风控请求头。
-- **明确不提供**：`auth.import` / `auth.same` 登录入口；企业 `auth_from=trae`；新登录 15/64 设备。`chatDevice()` 派生的 15 位 + 64 位 hex 只用于对话侧。
+- **明确不提供**：`auth.import` / `auth.same` 登录入口；新登录 15/64 设备（仍为 16 位 + 32 hex，`chatDevice()` 的 15/64 仅用于对话侧）。
 - 详细逐版本记录见 [CHANGELOG.md](CHANGELOG.md)，来源与许可见 [NOTICE.md](NOTICE.md) / [PROVENANCE.md](PROVENANCE.md)。
 
 ## 目录结构
