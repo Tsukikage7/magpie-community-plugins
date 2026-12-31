@@ -5,7 +5,7 @@
     <img src=".github/assets/hero-light.svg" alt="magpie-workbuddy-turing logo and tagline" width="600" />
   </picture>
 
-  <p><strong>Fixes post-Dec 25 WorkBuddy CN <code>401</code> / <code>12153</code> sign-in drops in Magpie on macOS and Linux (<code>x86_64</code> / WSL2) by minting real <code>X-Device-Token</code> headers through the official Turing Shield SDK.</strong></p>
+  <p><strong>WorkBuddy CN personal accounts in Magpie on macOS, Windows x64 (experimental), Linux, WSL2 and Docker.</strong> International <code>workbuddy-ai</code>, enterprise and iOA accounts use their own authentication.</p>
 
   <p>
     <a href="https://github.com/wscffaa/magpie-workbuddy-turing/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/wscffaa/magpie-workbuddy-turing/ci.yml?style=flat-square&label=CI" alt="CI status" /></a>
@@ -26,6 +26,7 @@
   </p>
 
   <p>
+    <a href="#workbuddy-cn-limited-time-free-schedule--billing-aliases">Free Model Schedule</a> ·
     <a href="#dec-25-tencent-turing-shield-analysis">Dec 25 Turing Shield Analysis</a> ·
     <a href="#quick-start">Quick Start</a> ·
     <a href="#agent-skill--copy-to-agent">Agent Skill</a> ·
@@ -39,6 +40,24 @@
     <strong>English</strong> | <a href="README.zh.md">中文</a>
   </p>
 </div>
+
+<a id="workbuddy-cn-limited-time-free-schedule--billing-aliases" name="workbuddy-cn-limited-time-free-schedule--billing-aliases"></a>
+
+## WorkBuddy CN New Year Free Models in Magpie
+
+Tencent WorkBuddy CN offers 0-credit inference on **DeepSeek-V4.1-Flash**, **GLM-5.3-Flash** and **Hy4.1-Flash** during the windows below. With the [platform setup](#install) for macOS, Windows x64 (experimental), Linux, WSL2 or Docker, `magpie-workbuddy-turing` (`v0.2.92-turing.6+`) prevents missing-token `401` / `12153` sign-outs with an official SDK-issued `X-Device-Token` (minted locally or read from a mounted file, with `503 turing_token_unavailable` if unavailable) and by default restores the requested model ID for known `-free` / `-paid` billing pairs (`503 model_swapped` for cross-model replies caught before relay).
+
+Catalog rates and upstream response IDs come from the December 31, 2026 WorkBuddy CN `/v3/config` snapshot and chat responses. Hy4.1-Flash was already on promotion at the time.
+
+| Model | Magpie model ID (free / paid) | Catalog rate (free / paid) | Upstream `model` (free / paid) | Official CN free window (UTC+8) |
+| --- | --- | ---: | --- | --- |
+| **DeepSeek-V4.1-Flash** | `workbuddy/deepseek-v4.1-flash` / `workbuddy/deepseek-v4.1-flash-paid` | 0 / 0.11 | `deepseek-v4.1-flash-free` / `deepseek-v4.1-flash` | **2026-12-31 to 2027-01-14** |
+| **GLM-5.3-Flash** | `workbuddy/glm-5.3-flash` / `workbuddy/glm-5.3-flash-paid` | 0 / 0.08 | `glm-5.3-flash-free` / `glm-5.3-flash` | **2026-12-31 to 2027-01-14** |
+| **Hy4.1-Flash** | `workbuddy/hy4.1-flash` / `workbuddy/hy4.1-flash-paid` | 0 / 0.03 | `hy4.1-flash-free` / `hy4.1-flash` | **2026-12-31 to 2027-01-31** |
+
+- **AI setup.** Run `npx skills add wscffaa/magpie-workbuddy-turing` or use [Copy-to-Agent](#copy-to-agent). Sign out of the same CN account in the official desktop client. After quitting Magpie, run `npm run configure-magpie` from the provider checkout for `routing: order`, 2 concurrent sessions and at least 30 minutes between quota refreshes.
+- **Promotion updates.** When Tencent starts, rotates or ends a promotion or changes a billing ID, pull the latest release checkout with `git pull --ff-only`, then rerun `bash install.sh` or `.\install.ps1` on Windows to pick up the verified mappings.
+- **Billing and allowances.** The `-paid` requests and regular quota models use their catalog rates. WorkBuddy controls eligibility, daily allowances and actual billing. [December 31 announcement coverage](https://www.ithome.com/1/050/193.htm), [Tencent Hy4.1 Flash launch notice](https://developer.cloud.tencent.com/article/2820650?policyId=1004).
 
 ---
 
@@ -82,7 +101,7 @@ The device-token hook also covers fresh OAuth sign-in and refresh at the domesti
 </table>
 
 > [!IMPORTANT]
-> Built on [`@magpie-community/opencode-workbuddy-auth@0.2.92`](https://github.com/magpie-community/plugins) (MIT) with only 5 domestic header-injection call sites added in `index.mjs`. No Tencent `.node` / `.dll` binaries or account credentials are distributed here.
+> This fork (`0.2.92-turing.6`) builds on [`@magpie-community/opencode-workbuddy-auth@0.2.92`](https://github.com/magpie-community/plugins) (MIT). The package ships source without Tencent binaries or account credentials.
 
 ## What This Plugin Changes
 
@@ -94,7 +113,7 @@ The device-token hook also covers fresh OAuth sign-in and refresh at the domesti
 | **Leaves `workbuddy-ai` untouched** | International `workbuddy-ai` and API-key sessions skip device-token logic completely; non-`domestic` SDK variants fail closed |
 | **4-minute in-memory cache** | Caches the token in memory for 4 minutes (5-minute hard cap, no persistent token files, single-flight deduplication, child-process timeout guard) |
 | **Synced with upstream `0.2.92`** | Includes bounded recursive `$ref` union folding (`foldRoom` / `folding` / `foldFields`) so deep `$defs` tool schemas finish in ~2 ms |
-| **Strict served-model guard** | Checks the upstream response `model` before relaying chunks; by default (`allow_free_alias` off), any `served != requested` mismatch cancels the stream and returns `503 model_swapped` (`X-Magpie-Sign-In: kept`) so Magpie fails over cleanly |
+| **Served-model guard** | See the [free-model schedule and billing aliases](#workbuddy-cn-limited-time-free-schedule--billing-aliases). Unknown mismatches return `503 model_swapped` before relay or abort an open stream. Set `allow_free_alias` to `false` to require exact IDs. |
 | **No binary redistribution** | Ships source only (CI blocks `.node` files). macOS, Windows and WSL2 use an installed SDK. Standalone Linux downloads and verifies the SDK locally |
 
 ## How It Works
@@ -108,6 +127,8 @@ The device-token hook also covers fresh OAuth sign-in and refresh at the domesti
 </div>
 
 On Linux, WSL2 invokes the official Windows SDK on the host. Standalone `x86_64` runs the verified SDK via Wine, and `arm64` or containers can read a mounted device-token file from an authorized producer.
+
+<a id="install" name="install"></a>
 
 ## Quick Start
 
@@ -170,6 +191,8 @@ Disable the stock plugin afterwards so both plugins do not register the same `wo
 magpie plugin off @magpie-community/opencode-workbuddy-auth
 ```
 
+<a id="copy-to-agent" name="copy-to-agent"></a>
+
 ## Agent Skill & Copy-to-Agent
 
 Install the [cross-host skill](skills/magpie-workbuddy-turing/SKILL.md) with the Skills CLI or add the marketplace in Claude Code.
@@ -207,7 +230,7 @@ npm run configure-magpie -- --dry-run
 npm run configure-magpie
 ```
 
-The command keeps usage polls at least 30 minutes apart and enables domestic check-in. Domestic accounts use ordered routing with two concurrent sessions and four requests per minute for zero or one account, or five for two or more. Use `--profile single` or `--profile pool` to choose explicitly. The [configuration examples](examples/magpie/) show every field, optional international fallback, and how local backups work.
+The command keeps usage polls at least 30 minutes apart and enables domestic check-in. Domestic accounts use ordered routing with two concurrent sessions and four requests per minute for zero or one account, or five for two or more. Use `--profile single` or `--profile pool` to choose explicitly. The [configuration examples](examples/magpie/README.md) show every field, optional international fallback, and how local backups work.
 
 > [!WARNING]
 > Installing through Magpie's Plugins UI still requires a working shim or a device-token file. Run `npm run setup-shim` from the checkout (or run the platform installer) and verify with `npm run test:live`. With no usable token, eligible domestic requests stop before sending. Chat and speech return `503 turing_token_unavailable` and keep the saved sign-in.
@@ -215,6 +238,15 @@ The command keeps usage polls at least 30 minutes apart and enables domestic che
 - **Use one client per account.** Disable `@magpie-community/opencode-workbuddy-auth` and `magpie-workbuddy-plus` in Magpie. Sign out inside `WorkBuddy.app` for accounts you use in Magpie so the clients cannot spend the same single-use refresh token.
 - **macOS.** Setup copies the verified domestic SDK (about 2 MB) into the local shim directory. After sign-out, the app can stay closed. Removing it later leaves the shim usable.
 - **Long-running Linux pools.** Wine uses a virtualized fingerprint and can produce a roughly 1,070-character token. If an authorized Mac or Windows producer can keep tokens current, mount its native SDK output (often around 1,180 characters) read-only via `WORKBUDDY_DEVICE_TOKEN_FILE` to keep the producer environment stable across Linux restarts. Token lengths vary and do not predict acceptance.
+
+### Docker persistent deployment
+
+The Plugins UI in `ghcr.io/yetone/magpie` installs the JavaScript provider. Wine and the domestic SDK need separate setup. Dependencies installed in a running container's writable layer disappear when the container is recreated. A saved OAuth sign-in can still appear before chat is ready.
+
+- **Read-only token mount.** Have an authorized SDK producer keep the token file current. Mount its directory read-only under `/config/` so atomic file replacements are visible inside the container. Set `WORKBUDDY_DEVICE_TOKEN_FILE=/config/workbuddy-runtime/device-token` in the Magpie service environment. The official image runs as non-root UID `65532`, so keep every replacement file readable and its directories traversable by that user, for example with GID `65532`, file mode `0640` and directory mode `0750`.
+- **Derived Linux x86_64 image.** Bake in `wine64` and provision the shim with `WORKBUDDY_TURING_SHIM_DIR=/config/magpie-workbuddy-turing-shim`. A volume mounted on `/config` covers files baked into that path. Seed the shim into the mounted volume from the image or run setup against the volume during deployment.
+
+Run `npm run test:live` from the provider checkout inside the container with the service's environment and mounts before routing chat to it.
 
 ## FAQ
 
