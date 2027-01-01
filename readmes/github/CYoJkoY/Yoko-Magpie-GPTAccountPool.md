@@ -42,10 +42,12 @@ Open `http://127.0.0.1:37991/ui` in your browser. The server listens only on the
 
 ### Batch import
 
-The dialog detects the format as you type. The preview counts unique valid addresses by group, duplicates within the batch, and errors. Expand the sample to check the first five unique valid entries with masked addresses. The first valid occurrence wins. Existing records are never overwritten. Dropping a new file over a draft requires confirmation before replacement.
+The dialog detects the format as you type. The preview counts unique valid addresses by group, duplicates within the batch, and errors. Expand the sample to check the first five unique valid entries with masked addresses, or open the duplicate list to see which source line is retained. The first valid occurrence wins. Existing records are never overwritten. Dropping a new file over a draft requires confirmation before replacement. An optional batch tag is added to every new record in that import.
 
 - **TXT:** Use one email per line or mix spaces, tabs, commas, semicolons and vertical bars. Full-width separators, bullet lists, numbered lists, `Email:` labels, `mailto:` links and angle brackets are supported. Blank lines and lines starting with `#` or `//` are ignored. If part of a line is not an address, the whole line is flagged instead of guessing the meaning of the other fields.
 - **CSV or TSV:** Include an `email` header. Optional columns are `group`, `tags`, and `note`, in any order. English and Chinese headers are supported, including aliases such as `E-mail Address`, `Group Name`, `Labels` and `Remarks`. Choose one delimiter per table: comma, semicolon, vertical bar or tab. A spreadsheet `sep=;` directive is also recognized. Quote fields containing the delimiter or a newline, and double any embedded quotes.
+- **Dash-separated table:** Use two to four hyphens between columns and include the same headers. Empty cells are preserved, so a row can omit optional values without shifting later fields.
+- **Labeled text:** Put a field name before each value, such as `Email: alex@example.org | Group: normal | Tags: review`. The supported field names are the same as table headers.
 - **Markdown:** Use a pipe table with the same headers and a divider row, such as `| --- | --- |`.
 - **JSON:** Use an array of addresses or records, one record, or an object with a single array named `accounts`, `records`, `emails`, `data` or `items`.
 - **JSONL / NDJSON:** Put one JSON record on each line.
@@ -65,6 +67,8 @@ Blank or omitted groups use the group selected in the dialog. Each record suppor
 Use UTF-8 or UTF-16 with a byte order mark. Each batch can contain up to 500 records. The file, decoded UTF-8 text and encoded request must each fit within 256 KiB. The registry holds up to 1,000 records.
 
 Click a line error to select its source text. JSON arrays report item numbers instead. Row errors block saving unless you explicitly choose to skip those rows. Structural errors, such as an unclosed CSV quote, must be fixed first. Only validated records are sent to the local service, which checks the batch again before writing it. Use an authorized address list, not a file containing credentials.
+
+When a pasted multi-column list has unsupported columns, the dialog can offer to keep only the first-column addresses. This is an explicit draft cleanup: it replaces the input with addresses only and does not import immediately. It is available only when every non-comment line starts with a valid address and no remaining column contains an address. Removed columns are not stored or sent to the local service.
 
 ### Local sync and connection
 
